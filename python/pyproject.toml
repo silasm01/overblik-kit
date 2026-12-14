@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "overblik-kit"
 version = "0.1.0"
 description = "Shared parts for apps in the Overblik ecosystem: the app contract (v1), tokens, tools, modules, settings fields and secrets."
-readme = "../README.md"
+readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
