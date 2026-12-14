@@ -29,6 +29,6 @@
     "typescript": "^5.4.0"
   },
   "scripts": {
-    "check": "svelte-check --workspace web --tsconfig ./web/tsconfig.json"
+    "check": "svelte-check --tsconfig ./web/tsconfig.json"
   }
 }
