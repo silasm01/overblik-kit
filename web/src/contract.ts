@@ -50,3 +50,11 @@ export interface HassEntity {
   icon?: string | null;
   attributes: Record<string, unknown>;
 }
+
+export interface Notification {
+  title: string;
+  body?: string;
+  path?: string;
+  urgency?: 'low' | 'normal' | 'high';
+  tag?: string | null;
+}

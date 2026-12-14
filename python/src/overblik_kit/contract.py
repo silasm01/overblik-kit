@@ -169,10 +169,30 @@ class HassState(_Model):
     entities: list[HassEntity]
 
 
+# ---------- notifications (app -> Overblik -> Web Push) ----------
+
+class Notification(_Model):
+    """Sent by an app to POST <overblik>/api/notify with the app's own notify token."""
+
+    title: str = Field(min_length=1, max_length=80)
+    body: str = Field(default="", max_length=240)
+    path: str = "/"                                   # where a tap opens the app
+    urgency: Literal["low", "normal", "high"] = "normal"   # high is sent during quiet hours too
+    tag: str | None = Field(default=None, max_length=64)  # a new one with the same tag replaces the old
+
+    @field_validator("path")
+    @classmethod
+    def _relative(cls, v: str) -> str:
+        if not v.startswith("/") or v.startswith("//"):
+            raise ValueError("path must start with one /")
+        return v
+
+
 def json_schema() -> dict[str, Any]:
     """One JSON Schema document for the whole contract (for other languages)."""
     models = {"Manifest": Manifest, "Summary": Summary, "ToolList": ToolList,
-              "ToolCall": ToolCall, "ToolResult": ToolResult, "HassState": HassState}
+              "ToolCall": ToolCall, "ToolResult": ToolResult, "HassState": HassState,
+              "Notification": Notification}
     return {"$schema": "https://json-schema.org/draft/2020-12/schema",
             "title": f"Overblik contract v{CONTRACT_VERSION}",
             "$defs": {name: m.model_json_schema() for name, m in models.items()}}

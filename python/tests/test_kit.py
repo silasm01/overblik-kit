@@ -195,3 +195,25 @@ def test_demo_app_keeps_contract(tmp_path, monkeypatch):
         demo.ov.summary = lambda: [{"type": "ring", "done": 9, "total": 4}]
         with pytest.raises(Exception):
             client.get("/overblik/summary", headers={"Authorization": f"Bearer {tok}"})
+
+
+# ---------- notifications ----------
+
+def test_notifier_sends_and_never_raises():
+    import httpx
+    from overblik_kit import Notifier
+    from overblik_kit.contract import Notification
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, req.headers["authorization"], req.read()))
+        return httpx.Response(202 if "good" in req.headers["authorization"] else 401)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    n = Notification(title="Lav overnight oats", path="/plan")
+    assert Notifier("https://ov.example/", "good-token", client).send(n) is True
+    assert seen[0][0] == "/api/notify" and seen[0][1] == "Bearer good-token"
+    assert Notifier("https://ov.example", "bad", client).send(n) is False
+    assert Notifier(None, None).send(n) is False
+    with pytest.raises(ValidationError):
+        Notification(title="x", path="https://evil.example")

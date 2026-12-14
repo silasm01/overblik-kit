@@ -23,6 +23,8 @@ everything else without breaking Overblik.
 | `/overblik/hass` | GET | `hass` | Sensors and buttons for Home Assistant |
 | `/overblik/hass/<key>` | POST | `hass` | Press one button |
 
+Apps send notifications the other way: `POST <overblik>/api/notify` with a `Notification` and the notify token made in Overblik (`overblik_kit.Notifier` does it).
+
 Card blocks: `headline`, `stat`, `progress`, `ring`, `rows` (max 3), `badge`, `link`.
 `python -m overblik_kit schema` prints the whole contract as JSON Schema.
 
