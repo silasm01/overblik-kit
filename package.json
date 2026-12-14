@@ -4,14 +4,20 @@
   "description": "Shared UI for apps in the Overblik ecosystem: CalManage tokens with dark mode, icons, app logos, the home-page card and embed mode.",
   "license": "MIT",
   "type": "module",
-  "svelte": "./src/index.ts",
-  "types": "./src/index.ts",
+  "svelte": "./web/src/index.ts",
+  "types": "./web/src/index.ts",
   "exports": {
-    ".": { "types": "./src/index.ts", "svelte": "./src/index.ts", "default": "./src/index.ts" },
-    "./tokens.css": "./src/tokens.css",
-    "./fonts.css": "./src/fonts.css"
+    ".": {
+      "types": "./web/src/index.ts",
+      "svelte": "./web/src/index.ts",
+      "default": "./web/src/index.ts"
+    },
+    "./tokens.css": "./web/src/tokens.css",
+    "./fonts.css": "./web/src/fonts.css"
   },
-  "files": ["src"],
+  "files": [
+    "web/src"
+  ],
   "peerDependencies": {
     "svelte": "^5.0.0",
     "@fontsource/inter": "^5.0.0",
@@ -23,6 +29,6 @@
     "typescript": "^5.4.0"
   },
   "scripts": {
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --workspace web --tsconfig ./web/tsconfig.json"
   }
 }

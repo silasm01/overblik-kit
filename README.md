@@ -7,7 +7,7 @@ this kit is what must be the same in all of them.
 | Package | Path | What it holds |
 | --- | --- | --- |
 | `overblik-kit` (Python) | `python/` | The app contract v1, the `/overblik/` router, scoped tokens, MCP tools, the module system, settings fields and the secret box |
-| `@silasm01/overblik-ui` (Svelte 5) | `web/` | CalManage tokens with dark mode and app colours, icons, app logos, the home-page card and embed mode |
+| `@silasm01/overblik-ui` (Svelte 5) | `web/` (package.json at the root) | CalManage tokens with dark mode and app colours, icons, app logos, the home-page card and embed mode |
 
 ## The contract (v1)
 
@@ -69,7 +69,7 @@ read token is needed (see "Tokens" below).
 
 ```bash
 pip install "overblik-kit @ git+https://github.com/silasm01/overblik-kit@v0.1.0#subdirectory=python"
-npm install "github:silasm01/overblik-kit#v0.1.0"          # then import from "@silasm01/overblik-ui"
+npm install "github:silasm01/overblik-kit#v0.1.0"          # the UI package; import from "@silasm01/overblik-ui"
 ```
 
 In a Dockerfile, pass the token as a BuildKit secret, never as `ARG`:
