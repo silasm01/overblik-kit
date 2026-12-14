@@ -37,6 +37,15 @@
   {:else if name === 'book'}<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" />
   {:else if name === 'tag'}<path d="M3 12V4h8l10 10-8 8z" /><circle cx="8" cy="9" r="1.5" />
   {:else if name === 'external'}<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  {:else if name === 'check'}<path d="M5 12.5l4.5 4.5L19 7.5" />
+  {:else if name === 'checklist'}<path d="M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17" /><path d="M12 7h8M12 13h8M12 19h8" />
+  {:else if name === 'dumbbell'}<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+  {:else if name === 'scale'}<rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 9a5.5 5.5 0 0 1 8 0" /><path d="M12 9.5l1.5-2" />
+  {:else if name === 'target'}<circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
+  {:else if name === 'upload'}<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+  {:else if name === 'download'}<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+  {:else if name === 'trash'}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  {:else if name === 'pencil'}<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" /><path d="M14.5 6.5l3 3" />
   {:else if name === 'drag'}<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
   {/if}
 </svg>

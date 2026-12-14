@@ -8,7 +8,7 @@ from .secretbox import SecretBox, SecretError
 from .tokens import FileStore, MemoryStore, ScopedTokens
 from .tools import ToolError, ToolRegistry
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "CONTRACT_VERSION", "json_schema",
