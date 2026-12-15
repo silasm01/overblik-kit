@@ -1,6 +1,6 @@
 {
   "name": "@silasm01/overblik-ui",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Shared UI for apps in the Overblik ecosystem: CalManage tokens with dark mode, icons, app logos, the home-page card and embed mode.",
   "license": "MIT",
   "type": "module",

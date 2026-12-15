@@ -5,8 +5,9 @@
   import AppLogo from './AppLogo.svelte';
   import type { Block, Manifest, Summary } from './contract';
 
-  let { manifest, summary = null, stale = false, href = undefined }:
-    { manifest: Manifest; summary?: Summary | null; stale?: boolean; href?: string; wide?: boolean } = $props();
+  let { manifest, summary = null, stale = false, href = undefined, size = 'full' }:
+    { manifest: Manifest; summary?: Summary | null; stale?: boolean; href?: string; wide?: boolean;
+      size?: 'full' | 'compact' } = $props();
 
   type Stat = Extract<Block, { type: 'stat' }>;
   type Group = { kind: 'stats'; items: Stat[] } | { kind: 'block'; block: Block };
@@ -30,52 +31,86 @@
     return out;
   });
   const R = 26, C = 2 * Math.PI * R;
+
+  // Compact: only the most important thing. The ring; else a number at the start of the headline
+  // ("3 varer på listen" -> 3, "varer på listen"); else the first stat; else the headline.
+  const headline = $derived(of('headline')[0]);
+  const firstStat = $derived(of('stat')[0]);
+  const lead = $derived.by(() => {
+    const m = headline?.text.match(/^([\d.,]+)\s+(.+)$/);
+    return m ? { value: m[1], text: m[2] } : null;
+  });
 </script>
 
-<a class="card tile" href={target} data-app={manifest.id}>
+<a class="card tile" class:small-tile={size === 'compact'} href={target} data-app={manifest.id}>
   <div class="head">
     <AppLogo icon={manifest.icon} color={manifest.color} />
     <b class="name">{manifest.name}</b>
     {#if stale}<span class="pill warn">Ikke opdateret</span>
-    {:else if badge}<span class="pill" class:ok={badge.tone === 'ok'} class:warn={badge.tone === 'warn'} title={badge.text}>{badge.text}</span>{/if}
+    {:else if badge && size !== 'compact'}<span class="pill" class:ok={badge.tone === 'ok'} class:warn={badge.tone === 'warn'} title={badge.text}>{badge.text}</span>{/if}
   </div>
 
-  <div class="main" class:withring={!!ring}>
-    {#if ring}
-      <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="{ring.done} af {ring.total} klaret">
-        <circle cx="32" cy="32" r={R} fill="none" stroke="var(--track)" stroke-width="8" />
-        <circle cx="32" cy="32" r={R} fill="none" stroke="var(--app-{manifest.color}-ink)" stroke-width="8" stroke-linecap="round"
-          stroke-dasharray="{(ring.done / ring.total) * C} {C}" transform="rotate(-90 32 32)" />
-        <text x="32" y="37" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="var(--display)">{ring.done}/{ring.total}</text>
-      </svg>
-    {/if}
-    <div class="blocks">
-      {#if !summary}<span class="muted small">Henter …</span>{/if}
-      {#each groups as g, i (i)}
-        {#if g.kind === 'stats'}
-          <div class="stats">
-            {#each g.items as s, j (j)}
-              <div class="stat"><span class="num">{s.value}{#if s.unit}<span class="unit"> {s.unit}</span>{/if}</span>{#if s.text}<small>{s.text}</small>{/if}</div>
-            {/each}
-          </div>
-        {:else if g.block.type === 'headline'}
-          <div class="headline"><b>{g.block.text}</b>{#if g.block.sub}<small>{g.block.sub}</small>{/if}</div>
-        {:else if g.block.type === 'progress'}
-          <div class="progress">
-            {#if g.block.text}<small>{g.block.text}</small>{/if}
-            <span class="track"><span style="width:{Math.round(g.block.value * 100)}%;background:var(--app-{manifest.color}-ink)"></span></span>
-          </div>
-        {:else if g.block.type === 'rows'}
-          {@const timed = g.block.rows.some((r) => r.time)}
-          <div class="rows" class:timed>
-            {#each g.block.rows as r, j (j)}
-              {#if timed}<b>{r.time ?? ''}</b>{/if}<span>{r.text}</span>
-            {/each}
-          </div>
-        {/if}
-      {/each}
+  {#if size === 'compact'}
+    {#if badge && !stale}<span class="pill cbadge" class:ok={badge.tone === 'ok'} class:warn={badge.tone === 'warn'} title={badge.text}>{badge.text}</span>{/if}
+    <div class="compact">
+      {#if !summary}<span class="muted small">Henter …</span>
+      {:else if ring}
+        <div class="cring">
+          <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="{ring.done} af {ring.total} klaret">
+            <circle cx="32" cy="32" r={R} fill="none" stroke="var(--track)" stroke-width="8" />
+            <circle cx="32" cy="32" r={R} fill="none" stroke="var(--app-{manifest.color}-ink)" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="{(ring.done / ring.total) * C} {C}" transform="rotate(-90 32 32)" />
+            <text x="32" y="37" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="var(--display)">{ring.done}/{ring.total}</text>
+          </svg>
+          {#if headline}<small class="clamp">{headline.text}</small>{/if}
+        </div>
+      {:else if lead}
+        <div class="stat"><span class="num">{lead.value}</span><small class="clamp">{lead.text}</small></div>
+      {:else if firstStat}
+        <div class="stat"><span class="num">{firstStat.value}{#if firstStat.unit}<span class="unit"> {firstStat.unit}</span>{/if}</span>
+          {#if firstStat.text}<small class="clamp">{firstStat.text}</small>{/if}</div>
+      {:else if headline}
+        <b class="ctext clamp">{headline.text}</b>
+      {/if}
     </div>
-  </div>
+  {:else}
+  <div class="main" class:withring={!!ring}>
+      {#if ring}
+        <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="{ring.done} af {ring.total} klaret">
+          <circle cx="32" cy="32" r={R} fill="none" stroke="var(--track)" stroke-width="8" />
+          <circle cx="32" cy="32" r={R} fill="none" stroke="var(--app-{manifest.color}-ink)" stroke-width="8" stroke-linecap="round"
+            stroke-dasharray="{(ring.done / ring.total) * C} {C}" transform="rotate(-90 32 32)" />
+          <text x="32" y="37" text-anchor="middle" font-size="15" font-weight="600" fill="var(--ink)" font-family="var(--display)">{ring.done}/{ring.total}</text>
+        </svg>
+      {/if}
+      <div class="blocks">
+        {#if !summary}<span class="muted small">Henter …</span>{/if}
+        {#each groups as g, i (i)}
+          {#if g.kind === 'stats'}
+            <div class="stats">
+              {#each g.items as s, j (j)}
+                <div class="stat"><span class="num">{s.value}{#if s.unit}<span class="unit"> {s.unit}</span>{/if}</span>{#if s.text}<small>{s.text}</small>{/if}</div>
+              {/each}
+            </div>
+          {:else if g.block.type === 'headline'}
+            <div class="headline"><b>{g.block.text}</b>{#if g.block.sub}<small>{g.block.sub}</small>{/if}</div>
+          {:else if g.block.type === 'progress'}
+            <div class="progress">
+              {#if g.block.text}<small>{g.block.text}</small>{/if}
+              <span class="track"><span style="width:{Math.round(g.block.value * 100)}%;background:var(--app-{manifest.color}-ink)"></span></span>
+            </div>
+          {:else if g.block.type === 'rows'}
+            {@const timed = g.block.rows.some((r) => r.time)}
+            <div class="rows" class:timed>
+              {#each g.block.rows as r, j (j)}
+                {#if timed}<b>{r.time ?? ''}</b>{/if}<span>{r.text}</span>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+      </div>
+    </div>
+  {/if}
 </a>
 
 <style>
@@ -108,6 +143,16 @@
   .rows.timed { grid-template-columns: max-content minmax(0, 1fr); }
   .rows b { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Compact */
+  .small-tile { gap: 10px; padding: 12px 14px; }
+  .compact { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; min-width: 0; }
+  .cring { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .cring .ring { width: 52px; height: 52px; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ctext { font-size: 15px; line-height: 1.3; -webkit-line-clamp: 3; line-clamp: 3; }
+  .cbadge { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 2px 7px; }
+  .small-tile .num { font-size: 30px; }
 
   /* Narrow cards (a small phone, or many columns): a bit smaller. */
   @container (max-width: 280px) {
