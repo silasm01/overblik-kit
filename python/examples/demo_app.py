@@ -1,23 +1,19 @@
 """A small app that keeps the contract: the phase 1 test app.
 
     pip install -e "python[dev]" uvicorn
-    OVERBLIK_DEMO_DATA=/tmp/demo uvicorn demo_app:app --app-dir python/examples
-    python -m overblik_kit check http://127.0.0.1:8000 <token printed at start>
+    CENTRAL_URL=http://127.0.0.1:3939 CENTRAL_TOKEN=demo-token uvicorn demo_app:app --app-dir python/examples
+    python -m overblik_kit check http://127.0.0.1:8000 demo-token
 """
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from overblik_kit import FileStore, OverblikApp, ScopedTokens, ToolError, ToolRegistry, build_router
+from overblik_kit import CentralLink, OverblikApp, ToolError, ToolRegistry, build_router
 from overblik_kit.contract import Badge, Headline, HassEntity, Link, Progress, Ring, Rows, Row
 
-data_dir = Path(os.environ.get("OVERBLIK_DEMO_DATA", "./demo-data"))
-tokens = ScopedTokens(FileStore(data_dir / "overblik-tokens.json"))
+link = CentralLink.from_env()
 
 state = {"done": 4, "total": 9, "weight": [74.0]}
 tools = ToolRegistry()
@@ -65,7 +61,4 @@ ov = OverblikApp(id="demo", name="Demo", icon="heart", color="green", url="http:
                  version="0.1.0", summary=summary, tools=tools, hass=hass, buttons={"reset_checklist": reset})
 
 app = FastAPI(title="Overblik demo")
-app.include_router(build_router(ov, tokens))
-
-if os.environ.get("OVERBLIK_DEMO_PRINT_TOKEN", "1") == "1" and not tokens.store.load():
-    print("read+hass token for Overblik:", tokens.issue("overblik", ["read", "hass"]))
+app.include_router(build_router(ov, link))

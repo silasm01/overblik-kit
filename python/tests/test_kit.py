@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from overblik_kit import (MemoryModuleStore, MemoryStore, Module, ModuleRegistry, OverblikApp,
-                          ScopedTokens, SecretBox, SecretError, ToolRegistry, build_router, json_schema)
+from overblik_kit import (CentralLink, MemoryModuleStore, Module, ModuleRegistry, OverblikApp,
+                          SecretBox, SecretError, ToolRegistry, build_router, json_schema)
 from overblik_kit.check import check_app
 from overblik_kit.contract import Headline, Link, Manifest, Ring, Rows, Summary
 from overblik_kit.fields import FieldSpec
@@ -50,19 +50,6 @@ def test_json_schema_has_all_models():
 
 # ---------- tokens ----------
 
-def test_tokens_scopes_and_revoke():
-    t = ScopedTokens(MemoryStore())
-    tok = t.issue("overblik", ["read"])
-    assert t.check(tok) == ("overblik", {"read"})
-    assert t.check("nope") is None
-    assert tok not in str(t.store.load())          # only the hash is stored
-    t.set_scopes("overblik", ["read", "write"])
-    assert t.check(tok)[1] == {"read", "write"}
-    t.revoke("overblik")
-    assert t.check(tok) is None
-    with pytest.raises(ValueError):
-        t.issue("x", ["admin"])
-
 # ---------- router ----------
 
 def _app():
@@ -80,10 +67,13 @@ def _app():
     ov = OverblikApp(id="mad", name="Mad", icon="pot", color="orange", url="https://mad.example",
                      summary=lambda: [Headline(text="Lasagne")], tools=tools,
                      buttons={"sync_now": lambda: pressed.append(1)})
-    tokens = ScopedTokens(MemoryStore())
+    link = CentralLink(url="http://central:3939", token="c" * 40)
     app = FastAPI()
-    app.include_router(build_router(ov, tokens))
-    return TestClient(app), tokens, pressed
+    app.include_router(build_router(ov, link))
+    return TestClient(app), link, pressed
+
+
+H = {"Authorization": "Bearer " + "c" * 40}
 
 
 def test_manifest_is_open_and_lists_parts():
@@ -93,35 +83,31 @@ def test_manifest_is_open_and_lists_parts():
     assert set(r.json()["provides"]) == {"summary", "tools", "hass"}
 
 
-def test_summary_needs_read_token():
-    c, tokens, _ = _app()
+def test_only_central_gets_in():
+    c, link, _ = _app()
     assert c.get("/overblik/summary").status_code == 401
-    hass_only = tokens.issue("hass", ["hass"])
-    assert c.get("/overblik/summary", headers={"Authorization": f"Bearer {hass_only}"}).status_code == 403
-    tok = tokens.issue("overblik", ["read"])
-    r = c.get("/overblik/summary", headers={"Authorization": f"Bearer {tok}"})
+    assert c.get("/overblik/summary", headers={"Authorization": "Bearer nope"}).status_code == 401
+    r = c.get("/overblik/summary", headers=H)
     assert r.status_code == 200 and r.json()["blocks"][0]["text"] == "Lasagne"
+    link.token = ""                                   # not connected to Central
+    assert c.get("/overblik/summary", headers=H).status_code == 503
+    assert c.get("/overblik/manifest.json").status_code == 200
 
 
-def test_write_tool_needs_write_scope():
-    c, tokens, _ = _app()
-    tok = tokens.issue("overblik", ["read"])
-    h = {"Authorization": f"Bearer {tok}"}
-    assert c.post("/overblik/tools/ping", json={}, headers=h).json() == {"ok": True, "result": {"pong": True}, "error": None}
-    assert c.post("/overblik/tools/wipe", json={}, headers=h).status_code == 403
-    tokens.set_scopes("overblik", ["read", "write"])
-    assert c.post("/overblik/tools/wipe", json={}, headers=h).json()["result"] == {"wiped": True}
-    assert c.post("/overblik/tools/nope", json={}, headers=h).status_code == 404
+def test_tools_and_write_tools():
+    c, _, _ = _app()
+    assert c.post("/overblik/tools/ping", json={}, headers=H).json() == {"ok": True, "result": {"pong": True}, "error": None}
+    # Central checks whether Claude may write before it calls; the app trusts Central
+    assert c.post("/overblik/tools/wipe", json={}, headers=H).json()["result"] == {"wiped": True}
+    assert c.post("/overblik/tools/nope", json={}, headers=H).status_code == 404
 
 
 def test_hass_buttons():
-    c, tokens, pressed = _app()
-    tok = tokens.issue("hass", ["hass"])
-    h = {"Authorization": f"Bearer {tok}"}
-    ents = c.get("/overblik/hass", headers=h).json()["entities"]
+    c, _, pressed = _app()
+    ents = c.get("/overblik/hass", headers=H).json()["entities"]
     assert ents == [{"key": "sync_now", "name": "Sync now", "kind": "button", "state": None,
                      "unit": None, "icon": None, "attributes": {}}]
-    assert c.post("/overblik/hass/sync_now", headers=h).json() == {"ok": True}
+    assert c.post("/overblik/hass/sync_now", headers=H).json() == {"ok": True}
     assert pressed == [1]
 
 # ---------- tools ----------
@@ -183,52 +169,42 @@ def test_secretbox(tmp_path: Path):
 
 # ---------- phase 1 test: the demo app keeps the contract ----------
 
-def test_demo_app_keeps_contract(tmp_path, monkeypatch):
-    monkeypatch.setenv("OVERBLIK_DEMO_DATA", str(tmp_path))
-    monkeypatch.setenv("OVERBLIK_DEMO_PRINT_TOKEN", "0")
+def test_demo_app_keeps_contract(monkeypatch):
+    monkeypatch.setenv("CENTRAL_URL", "http://central:3939")
+    monkeypatch.setenv("CENTRAL_TOKEN", "demo-token")
     sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+    sys.modules.pop("demo_app", None)
     demo = importlib.import_module("demo_app")
-    tok = demo.tokens.issue("overblik", ["read", "hass"])
     with TestClient(demo.app, base_url="http://demo") as client:
-        assert check_app("http://demo", tok, client=client) == []
+        assert check_app("http://demo", "demo-token", client=client) == []
         # a broken summary is caught
         demo.ov.summary = lambda: [{"type": "ring", "done": 9, "total": 4}]
         with pytest.raises(Exception):
-            client.get("/overblik/summary", headers={"Authorization": f"Bearer {tok}"})
+            client.get("/overblik/summary", headers={"Authorization": "Bearer demo-token"})
 
 
-# ---------- notifications ----------
-
-def test_notifier_sends_and_never_raises():
-    import httpx
-    from overblik_kit import Notifier
+def test_notification_path_must_be_local():
     from overblik_kit.contract import Notification
-    seen = []
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        seen.append((req.url.path, req.headers["authorization"], req.read()))
-        return httpx.Response(202 if "good" in req.headers["authorization"] else 401)
-
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    n = Notification(title="Lav overnight oats", path="/plan")
-    assert Notifier("https://ov.example/", "good-token", client).send(n) is True
-    assert seen[0][0] == "/api/notify" and seen[0][1] == "Bearer good-token"
-    assert Notifier("https://ov.example", "bad", client).send(n) is False
-    assert Notifier(None, None).send(n) is False
     with pytest.raises(ValidationError):
         Notification(title="x", path="https://evil.example")
 
 
 # ---------- Central ----------
 
-def test_central_token_has_every_scope():
-    from overblik_kit import CentralLink, MemoryStore, ScopedTokens
+def test_central_link_matches_and_notifies():
+    import httpx
+    from overblik_kit.contract import Notification
     link = CentralLink(url="http://central", token="c" * 40)
-    t = ScopedTokens(MemoryStore(), central=link)
-    assert t.check("c" * 40) == ("central", {"read", "write", "hass"})
-    assert t.check("x" * 40) is None
-    assert ScopedTokens(MemoryStore()).check("c" * 40) is None
     assert link.matches_header("Bearer " + "c" * 40) and not link.matches_header("Bearer nope")
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, req.headers["authorization"]))
+        return httpx.Response(202)
+
+    assert link.notify(Notification(title="Lav mad", path="/plan"), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert seen == [("/api/notify", "Bearer " + "c" * 40)]
+    assert CentralLink().notify(Notification(title="x")) is False
 
 
 def test_central_link_calls_through_central():

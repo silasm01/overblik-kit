@@ -4,12 +4,13 @@ Central calls the app's /overblik/ addresses and its shared API paths with this 
 app uses the same token to call Central: to send a notification or to call another app.
 
     link = CentralLink.from_env()            # CENTRAL_URL and CENTRAL_TOKEN
-    tokens = ScopedTokens(store, central=link)
+    app.include_router(build_router(ov, link))
     kinds = link.get("kvittering", "/api/kinds")          # through Central, if Central allows it
     with link.client("kvittering") as c:                   # an httpx.Client with base_url = the other app
         c.post("/api/kurv/match", json={...})
 
-Without CENTRAL_URL and CENTRAL_TOKEN the link is off, and the app works as before.
+Without CENTRAL_URL and CENTRAL_TOKEN the link is off: the app works on its own, without
+the parts that need other apps.
 """
 
 from __future__ import annotations

@@ -6,24 +6,26 @@ this kit is what must be the same in all of them.
 
 | Package | Path | What it holds |
 | --- | --- | --- |
-| `overblik-kit` (Python) | `python/` | The app contract v1, the `/overblik/` router, scoped tokens, MCP tools, the module system, settings fields and the secret box |
+| `overblik-kit` (Python) | `python/` | The app contract v1, the `/overblik/` router, the Central link, MCP tools, the module system, settings fields and the secret box |
 | `@silasm01/overblik-ui` (Svelte 5) | `web/` (package.json at the root) | CalManage tokens with dark mode and app colours, icons, app logos, the home-page card and embed mode |
 
 ## The contract (v1)
 
-An app offers these addresses. Overblik only uses them, so an app can change
-everything else without breaking Overblik.
+An app offers these addresses. Only Central calls them, with the app's Central token
+(`CENTRAL_TOKEN`), so an app can change everything else without breaking Central or Overblik.
+Central decides what Claude and Home Assistant may do (for example the write toggle per app).
 
-| Address | Method | Token scope | What it gives |
+| Address | Method | Token | What it gives |
 | --- | --- | --- | --- |
-| `/overblik/manifest.json` | GET | none | Name, icon, colour, address and the parts the app provides |
-| `/overblik/summary` | GET | `read` | Blocks for the app's card on the home page |
-| `/overblik/tools` | GET | `read` | The app's MCP tools |
-| `/overblik/tools/<name>` | POST | `read`, and `write` for tools that change data | Call one tool |
-| `/overblik/hass` | GET | `hass` | Sensors and buttons for Home Assistant |
-| `/overblik/hass/<key>` | POST | `hass` | Press one button |
+| `/overblik/manifest.json` | GET | none | Name, icon, colour, address, the parts the app provides, `calls` and `shares` |
+| `/overblik/summary` | GET | Central | Blocks for the app's card on the home page |
+| `/overblik/tools` | GET | Central | The app's MCP tools |
+| `/overblik/tools/<name>` | POST | Central | Call one tool |
+| `/overblik/hass` | GET | Central | Sensors and buttons for Home Assistant |
+| `/overblik/hass/<key>` | POST | Central | Press one button |
 
-Apps send notifications the other way: `POST <overblik>/api/notify` with a `Notification` and the notify token made in Overblik (`overblik_kit.Notifier` does it).
+Without Central the app works on its own; these addresses then answer 503.
+Apps send notifications the other way: `link.notify(Notification(...))` posts to Central's `/api/notify`.
 
 Card blocks: `headline`, `stat`, `progress`, `ring`, `rows` (max 3), `badge`, `link`.
 `python -m overblik_kit schema` prints the whole contract as JSON Schema.
@@ -31,10 +33,10 @@ Card blocks: `headline`, `stat`, `progress`, `ring`, `rows` (max 3), `badge`, `l
 ## Use it in an app (Python)
 
 ```python
-from overblik_kit import FileStore, OverblikApp, ScopedTokens, ToolRegistry, build_router
+from overblik_kit import CentralLink, OverblikApp, ToolRegistry, build_router
 from overblik_kit.contract import Headline, Progress
 
-tokens = ScopedTokens(FileStore(data_dir / "overblik-tokens.json"))
+link = CentralLink.from_env()                        # CENTRAL_URL and CENTRAL_TOKEN
 tools = ToolRegistry()
 
 @tools.tool("week_plan", "The meal plan for this week.")
@@ -45,13 +47,7 @@ ov = OverblikApp(id="mad", name="Mad", icon="pot", color="orange",
                  summary=lambda: [Headline(text="Lasagne", sub="Aftensmad · lav i dag"),
                                   Progress(value=0.41, text="1 450 / 3 500 kcal")],
                  tools=tools)
-app.include_router(build_router(ov, tokens))
-```
-
-Make the token for Overblik once (shown once, only a hash is stored):
-
-```python
-tokens.issue("overblik", ["read", "hass"])          # add "write" to allow tools that change data
+app.include_router(build_router(ov, link))
 ```
 
 ## Use it in an app (Svelte)
@@ -83,7 +79,6 @@ app uses it to call Central:
 
 ```python
 link = CentralLink.from_env()
-tokens = ScopedTokens(store, central=link)            # the Central token has every scope
 ov = OverblikApp(..., calls=["kvittering"], shares=["/overblik/tools/"])
 kinds = link.get("kvittering", "/api/kinds")           # another app, through Central
 link.notify(Notification(title="Lav mad"))             # Web Push, through Central
@@ -98,8 +93,8 @@ token too (`link.matches_header(request.headers.get("authorization"))`).
 
 ```bash
 cd python && pip install -e ".[dev]" uvicorn
-OVERBLIK_DEMO_DATA=/tmp/demo uvicorn demo_app:app --app-dir examples   # prints a token
-python -m overblik_kit check http://127.0.0.1:8000 <token>             # "OK: the app keeps contract v1"
+CENTRAL_URL=http://x CENTRAL_TOKEN=demo uvicorn demo_app:app --app-dir examples
+python -m overblik_kit check http://127.0.0.1:8000 demo                 # "OK: the app keeps contract v1"
 pytest
 ```
 
