@@ -146,7 +146,7 @@
 
   /* Compact */
   .small-tile { gap: 10px; padding: 12px 14px; }
-  .compact { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; min-width: 0; }
+  .compact { display: flex; flex-direction: column; min-width: 0; }
   .cring { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .cring .ring { width: 52px; height: 52px; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
