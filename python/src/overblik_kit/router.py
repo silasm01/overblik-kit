@@ -51,6 +51,8 @@ class OverblikApp:
     hass: Callable[[], Maybe] | None = None                    # -> list of HassEntity
     buttons: dict[str, Callable[[], Maybe]] = field(default_factory=dict)
     push: bool = False
+    calls: list[str] = field(default_factory=list)      # apps this app calls through Central
+    shares: list[str] = field(default_factory=list)     # API path prefixes other apps may call through Central
 
     def manifest(self) -> Manifest:
         provides = []
@@ -63,7 +65,8 @@ class OverblikApp:
         if self.push:
             provides.append("push")
         return Manifest(id=self.id, name=self.name, version=self.version, icon=self.icon,
-                        color=self.color, url=self.url, embed=self.embed, provides=provides)
+                        color=self.color, url=self.url, embed=self.embed, provides=provides,
+                        calls=list(self.calls), shares=list(self.shares))
 
 
 def build_router(ov: OverblikApp, tokens: ScopedTokens, prefix: str = "/overblik") -> APIRouter:

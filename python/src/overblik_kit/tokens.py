@@ -8,6 +8,8 @@ has one or more scopes:
     hass    read /overblik/hass and press its buttons, nothing else
 
 Only a hash of each token is stored, so the store holds no usable secret.
+With a CentralLink, the app's Central token is also accepted, with every scope: Central
+checks per app what Claude and Home Assistant may do.
 The app decides where the store lives (a JSON file, a database row).
 """
 
@@ -20,9 +22,12 @@ import os
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Literal, Protocol
+from typing import TYPE_CHECKING, Iterable, Literal, Protocol
 
 from fastapi import Depends, HTTPException, Request
+
+if TYPE_CHECKING:
+    from .central import CentralLink
 
 Scope = Literal["read", "write", "hass"]
 SCOPES: tuple[Scope, ...] = ("read", "write", "hass")
@@ -72,8 +77,9 @@ class FileStore:
 class ScopedTokens:
     """Make, check and remove tokens. Each token has a name, e.g. "overblik" or "hass"."""
 
-    def __init__(self, store: TokenStore):
+    def __init__(self, store: TokenStore, central: "CentralLink | None" = None):
         self.store = store
+        self.central = central
 
     def issue(self, name: str, scopes: Iterable[Scope]) -> str:
         """Make a new token for name (an old one with that name stops working). Shown once."""
@@ -103,6 +109,8 @@ class ScopedTokens:
         """(name, scopes) for a valid token, else None."""
         if not token:
             return None
+        if self.central is not None and self.central.matches(token):
+            return "central", set(SCOPES)
         h = _hash(token)
         for name, row in self.store.load().items():
             if hmac.compare_digest(row.get("hash", ""), h):

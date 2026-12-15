@@ -217,3 +217,43 @@ def test_notifier_sends_and_never_raises():
     assert Notifier(None, None).send(n) is False
     with pytest.raises(ValidationError):
         Notification(title="x", path="https://evil.example")
+
+
+# ---------- Central ----------
+
+def test_central_token_has_every_scope():
+    from overblik_kit import CentralLink, MemoryStore, ScopedTokens
+    link = CentralLink(url="http://central", token="c" * 40)
+    t = ScopedTokens(MemoryStore(), central=link)
+    assert t.check("c" * 40) == ("central", {"read", "write", "hass"})
+    assert t.check("x" * 40) is None
+    assert ScopedTokens(MemoryStore()).check("c" * 40) is None
+    assert link.matches_header("Bearer " + "c" * 40) and not link.matches_header("Bearer nope")
+
+
+def test_central_link_calls_through_central():
+    import httpx
+    from overblik_kit import CentralError, CentralLink
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["url"], seen["auth"] = str(req.url), req.headers["authorization"]
+        if req.url.path.endswith("/nope"):
+            return httpx.Response(403, json={"detail": "mad må ikke kalde kvittering"})
+        return httpx.Response(200, json={"ok": True})
+
+    link = CentralLink(url="http://central:3939", token="t" * 40)
+    assert link.get("kvittering", "/api/kinds", transport=httpx.MockTransport(handler)) == {"ok": True}
+    assert seen == {"url": "http://central:3939/call/kvittering/api/kinds", "auth": "Bearer " + "t" * 40}
+    with pytest.raises(CentralError) as e:
+        link.get("kvittering", "/nope", transport=httpx.MockTransport(handler))
+    assert e.value.status == 403 and "må ikke" in e.value.detail
+    assert not CentralLink().enabled
+
+
+def test_manifest_calls_and_shares():
+    from overblik_kit.contract import Manifest
+    m = Manifest(id="mad", name="Mad", icon="pot", url="https://mad.x", calls=["kvittering"], shares=["/overblik/tools/"])
+    assert m.calls == ["kvittering"]
+    with pytest.raises(Exception):
+        Manifest(id="mad", name="Mad", icon="pot", url="https://mad.x", shares=["api"])

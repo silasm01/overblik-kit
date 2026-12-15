@@ -64,27 +64,35 @@ import { AppLogo, SummaryCard, applyEmbed } from '@silasm01/overblik-ui';
 applyEmbed();   // in the root layout: html[data-embed] hides the app's own logo line
 ```
 
-## Install from the private repo
+## Install
 
-Both packages are installed from git with a tag. The repo is private, so a
-read token is needed (see "Tokens" below).
-
-```bash
-pip install "overblik-kit @ git+https://github.com/silasm01/overblik-kit@v0.1.0#subdirectory=python"
-npm install "github:silasm01/overblik-kit#v0.1.0"          # the UI package; import from "@silasm01/overblik-ui"
-```
-
-In a Dockerfile, pass the token as a BuildKit secret, never as `ARG`:
-
-```dockerfile
-# syntax=docker/dockerfile:1
-RUN --mount=type=secret,id=gh_token \
-    pip install "overblik-kit @ git+https://$(cat /run/secrets/gh_token)@github.com/silasm01/overblik-kit@v0.1.0#subdirectory=python"
-```
+The repo is public, so no token is needed. Pin a commit or a tag:
 
 ```bash
-GH_TOKEN=... docker build --secret id=gh_token,env=GH_TOKEN .
+pip install "overblik-kit @ git+https://github.com/silasm01/overblik-kit@<commit>#subdirectory=python"
+npm install "github:silasm01/overblik-kit#<commit>"          # the UI package; import from "@silasm01/overblik-ui"
 ```
+
+A Docker image needs `git` for these lines (`apt-get install git` or `apk add git`).
+
+## Central
+
+Every app has one link to Central: `CENTRAL_URL` and `CENTRAL_TOKEN` in its `.env`
+(`overblik_kit.CentralLink.from_env()`). Central calls the app with that token, and the
+app uses it to call Central:
+
+```python
+link = CentralLink.from_env()
+tokens = ScopedTokens(store, central=link)            # the Central token has every scope
+ov = OverblikApp(..., calls=["kvittering"], shares=["/overblik/tools/"])
+kinds = link.get("kvittering", "/api/kinds")           # another app, through Central
+link.notify(Notification(title="Lav mad"))             # Web Push, through Central
+```
+
+`calls` lists the apps this app calls; `shares` lists the API path prefixes other apps
+may call. Central only lets a call through when the pair is allowed in its access table
+and the path is shared. An API endpoint that other apps call must accept the Central
+token too (`link.matches_header(request.headers.get("authorization"))`).
 
 ## Check an app (phase 1 test)
 

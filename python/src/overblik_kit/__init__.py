@@ -1,5 +1,6 @@
 """Shared parts for apps in the Overblik ecosystem."""
 
+from .central import CentralError, CentralLink
 from .contract import CONTRACT_VERSION, json_schema
 from .notify import Notifier
 from .modules import Job, MemoryModuleStore, Module, ModuleRegistry, ModuleStore
@@ -8,9 +9,10 @@ from .secretbox import SecretBox, SecretError
 from .tokens import FileStore, MemoryStore, ScopedTokens
 from .tools import ToolError, ToolRegistry
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = [
+    "CentralError", "CentralLink",
     "CONTRACT_VERSION", "json_schema",
     "Job", "MemoryModuleStore", "Module", "ModuleRegistry", "ModuleStore",
     "OverblikApp", "build_router",

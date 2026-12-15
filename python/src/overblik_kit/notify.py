@@ -1,4 +1,6 @@
-"""Send a notification through Overblik (Web Push, quiet hours, Home Assistant).
+"""Send a notification through Central or Overblik (Web Push, quiet hours, Home Assistant).
+
+With Central, use Notifier(link.url, link.token): Central has the same /api/notify address.
 
     notifier = Notifier("https://overblik.silasm01.com", token=settings.overblik_notify_token)
     notifier.send(Notification(title="Lav overnight oats", body="3 glas til tor–lør", path="/plan"))

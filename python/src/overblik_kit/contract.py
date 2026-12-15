@@ -1,6 +1,8 @@
 """The Overblik app contract, version 1.
 
-An app in the Overblik ecosystem offers four addresses under /overblik/:
+An app in the Overblik ecosystem offers four addresses under /overblik/.
+Central (the hub) calls them with the app's one Central token; the app can also
+call Central (overblik_kit.central). Addresses:
 
     GET  /overblik/manifest.json      who the app is (no token needed)
     GET  /overblik/summary            the blocks for the app's card on the home page
@@ -46,6 +48,27 @@ class Manifest(_Model):
     url: str
     embed: bool = True
     provides: list[Provides] = []
+    # Version 1.1, for Central: the apps this app wants to call through Central, and the
+    # paths of its own API that other apps may call through Central (prefixes, e.g. "/api/kinds").
+    calls: list[str] = Field(default_factory=list, max_length=20)
+    shares: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("calls")
+    @classmethod
+    def _calls(cls, v: list[str]) -> list[str]:
+        import re
+        for a in v:
+            if not re.match(SLUG, a):
+                raise ValueError(f"calls: {a!r} is not an app id")
+        return v
+
+    @field_validator("shares")
+    @classmethod
+    def _shares(cls, v: list[str]) -> list[str]:
+        for p in v:
+            if not p.startswith("/") or ".." in p or len(p) > 100:
+                raise ValueError(f"shares: {p!r} must be a path that starts with /")
+        return v
 
     @field_validator("url")
     @classmethod
